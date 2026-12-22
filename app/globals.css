@@ -1,26 +1,58 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-night: #101936;
+  --color-midnight: #17244b;
+  --color-cobalt: #203dce;
+  --color-cream: #faf7f0;
+  --color-coral: #ff7958;
+  --color-periwinkle: #b8c9ff;
+  --color-muted: #cad4f2;
+  --color-ink-muted: #515c72;
+  --color-rule: #dcd9d2;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100svh;
+  background: var(--color-cream);
+  color: var(--color-midnight);
+  font-size: 14px;
+}
+
+.today-hero {
+  background:
+    linear-gradient(95deg, #101936 10%, #101936e8 44%, #10193664 100%),
+    var(--color-night) url("/blue-hour.jpg") center 60% / cover no-repeat;
+  color: var(--color-cream);
+}
+
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-coral);
+  outline-offset: 3px;
+}
+
+.primary {
+  @apply rounded-lg bg-coral px-4 py-3 font-bold whitespace-nowrap text-midnight hover:bg-[#ff947b];
+}
+
+.content-width {
+  @apply mx-auto w-full max-w-[1180px] px-5 sm:px-9;
+}
+
+.photo {
+  background: var(--color-midnight) url("/discovery-photography.jpg") no-repeat;
+  background-size: 300% auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color 150ms, color 150ms; }
 }
