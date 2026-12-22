@@ -48,6 +48,19 @@ button {
   @apply rounded-md bg-accent px-4 py-3 font-semibold whitespace-nowrap text-white hover:bg-accent-hover;
 }
 
+.secondary-button {
+  @apply min-h-10 rounded-md border border-rule bg-surface px-3 font-semibold hover:bg-raised;
+}
+
+.field {
+  @apply min-w-0 rounded-md border border-rule bg-night px-3 py-2 text-foreground placeholder:text-secondary;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
 .content-width {
   @apply mx-auto w-full max-w-[1180px] px-5 sm:px-9;
 }

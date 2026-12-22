@@ -1,8 +1,9 @@
 import type { Opportunity } from "./demo";
 
-export function OpportunityCard({ item, saved, onSave, onView }: {
+export function OpportunityCard({ item, saved, match, onSave, onView }: {
   item: Opportunity;
   saved: boolean;
+  match: string;
   onSave: () => void;
   onView: () => void;
 }) {
@@ -25,6 +26,7 @@ export function OpportunityCard({ item, saved, onSave, onView }: {
       <h3 className="mt-1 text-[clamp(22px,3vw,30px)] leading-[1.12] font-bold tracking-tight">{item.title}</h3>
       <p className="mt-1.5 text-sm font-medium">{item.when}</p>
       <p className="mt-1 mb-3 text-sm text-secondary">{item.reason}</p>
+      <p className="mb-3 text-xs text-secondary">{item.interest}. {match}</p>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-rule pt-3">
         <p className="text-xs text-secondary"><span className="text-sm font-semibold text-foreground">${item.estimate}</span> / person · Demo est.</p>
         <button className="min-h-10 rounded-md border border-rule bg-surface px-3 text-sm font-medium whitespace-nowrap hover:bg-raised" onClick={onView} aria-label={`View plan for ${item.title}`}>

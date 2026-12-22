@@ -5,11 +5,16 @@ export const profile = {
   city: "Salt Lake City",
   date: "Monday, December 21",
   availability: "tentative",
+  budget: 300,
+  interests: ["short trips", "live music", "outdoor time"],
 } as const;
+
+export const categories = ["Weekend escape", "Closer to home", "Day trip"] as const;
+export type Category = (typeof categories)[number];
 
 export type Opportunity = {
   id: string;
-  category: string;
+  category: Category;
   title: string;
   when: string;
   estimate: number;
@@ -18,6 +23,8 @@ export type Opportunity = {
   crop: string;
   keywords: string[];
   weekend: boolean;
+  interest: string;
+  costs: { label: string; amount: number; source: string }[];
 };
 
 export const opportunities: Opportunity[] = [
@@ -32,6 +39,11 @@ export const opportunities: Opportunity[] = [
     crop: "0% 37%",
     keywords: ["beach", "flight", "ocean", "california", "warm", "travel", "trip"],
     weekend: true,
+    interest: "Short trips and time by the water",
+    costs: [
+      { label: "Round-trip flight", amount: 155, source: "Sample airfare listing" },
+      { label: "Two nights of shared lodging", amount: 125, source: "Sample hotel listing" },
+    ],
   },
   {
     id: "jazz",
@@ -44,6 +56,11 @@ export const opportunities: Opportunity[] = [
     crop: "50% 26%",
     keywords: ["music", "concert", "local", "date", "dinner", "show", "cheap"],
     weekend: false,
+    interest: "Live music and low-key date nights",
+    costs: [
+      { label: "Jazz admission", amount: 35, source: "Sample venue ticket listing" },
+      { label: "A drink", amount: 10, source: "Sample venue menu" },
+    ],
   },
   {
     id: "mountains",
@@ -56,29 +73,10 @@ export const opportunities: Opportunity[] = [
     crop: "100% 63%",
     keywords: ["snow", "ski", "winter", "hike", "outdoors", "drive", "mountain"],
     weekend: true,
+    interest: "Outdoor time within a short drive",
+    costs: [
+      { label: "Travel and parking", amount: 50, source: "Sample driving and parking estimate" },
+      { label: "Lunch", amount: 35, source: "Sample Main Street menu" },
+    ],
   },
 ];
-
-export const watches = [
-  { name: "Weekend escapes", rule: "Under $300 · Weekly" },
-  { name: "Date nights", rule: "Under $100 · Fridays" },
-];
-
-export const activity = [
-  "8:04 AM · Found two sample recommendations.",
-  "8:02 AM · Compared trips and local events.",
-  "8:00 AM · Flagged a possible opening this weekend.",
-];
-
-export function searchDemo(query: string, availability: Availability) {
-  const terms = query.toLowerCase().match(/[a-z]{3,}/g) ?? [];
-  const budget = query.match(/(?:under |below |\$)\$?(\d+)/i);
-  return opportunities.filter((item) => {
-    if (availability === "busy" && item.weekend) return false;
-    if (budget && item.estimate > Number(budget[1])) return false;
-    const words = [item.category, item.title, item.when, ...item.keywords]
-      .join(" ").toLowerCase().split(/[^a-z]+/);
-    const relevant = terms.filter((term) => !["find", "for", "the", "under", "below", "and", "with"].includes(term));
-    return relevant.length === 0 || relevant.some((term) => words.includes(term));
-  });
-}
