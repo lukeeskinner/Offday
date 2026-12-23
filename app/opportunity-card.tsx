@@ -1,38 +1,97 @@
-import type { Opportunity } from "./demo";
+import {
+  price,
+  timestamp,
+  type State,
+  type Opportunity,
+} from "./agent-service";
 
-export function OpportunityCard({ item, saved, match, onSave, onView }: {
+export function EventPhoto({ item }: { item: Opportunity }) {
+  const crop = /jazz|acoustic/i.test(item.title) ? "50% 26%" : "100% 63%";
+  return (
+    <div
+      aria-hidden="true"
+      className="photo aspect-[1.9] rounded-lg"
+      style={
+        item.image?.startsWith("https://")
+          ? {
+              backgroundImage: `url("${item.image}")`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }
+          : { backgroundPosition: crop }
+      }
+    />
+  );
+}
+
+export function OpportunityCard({
+  item,
+  state,
+  onSave,
+  onView,
+}: {
   item: Opportunity;
-  saved: boolean;
-  match: string;
+  state: State;
   onSave: () => void;
   onView: () => void;
 }) {
+  const saved = state.saved.includes(item.id);
+  const request = state.runs.find((r) => r.found.includes(item.id))?.criteria;
   return (
-    <article className="flex flex-col">
-      <div className="photo relative aspect-[1.65] rounded-lg sm:aspect-[2.1]" style={{ backgroundPosition: item.crop }}>
+    <article className="flex min-w-0 flex-col">
+      <div className="relative">
+        <EventPhoto item={item} />
         <button
-          className="absolute top-3 right-3 min-h-10 rounded-md border border-white/20 bg-night px-3 text-xs font-semibold hover:bg-raised aria-pressed:border-periwinkle/50 aria-pressed:text-periwinkle"
+          className="absolute top-3 right-3 min-h-10 rounded-md border border-white/20 bg-night px-3 text-xs font-semibold aria-pressed:text-periwinkle"
           aria-label={`Save ${item.title}`}
           aria-pressed={saved}
           onClick={onSave}
         >
-          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-            <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5z" />
-          </svg>
           {saved ? "Saved" : "Save"}
         </button>
       </div>
-      <p className="mt-3 text-xs font-semibold text-secondary">{item.category}</p>
-      <h3 className="mt-1 text-[clamp(22px,3vw,30px)] leading-[1.12] font-bold tracking-tight">{item.title}</h3>
-      <p className="mt-1.5 text-sm font-medium">{item.when}</p>
-      <p className="mt-1 mb-3 text-sm text-secondary">{item.reason}</p>
-      <p className="mb-3 text-xs text-secondary">{item.interest}. {match}</p>
+      <p className="mt-3 text-xs text-secondary">
+        {request?.category} · {item.city}
+      </p>
+      <h3 className="mt-1 text-2xl font-bold tracking-tight wrap-anywhere">
+        {item.title}
+      </h3>
+      <p className="mt-1.5">
+        {timestamp(item.starts)} · {item.venue}
+      </p>
+      <p className="my-3 text-sm text-secondary">
+        {request?.budget != null
+          ? `Within your ${price(request.budget)} limit. `
+          : ""}
+        {scheduleFit(item, state)}
+      </p>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-rule pt-3">
-        <p className="text-xs text-secondary"><span className="text-sm font-semibold text-foreground">${item.estimate}</span> / person · Demo est.</p>
-        <button className="min-h-10 rounded-md border border-rule bg-surface px-3 text-sm font-medium whitespace-nowrap hover:bg-raised" onClick={onView} aria-label={`View plan for ${item.title}`}>
+        <p>
+          {state.mode === "live" &&
+            item.price !== null &&
+            item.price > 0 &&
+            "From "}
+          {price(item.price)}
+          {item.price !== null && " / person"}
+        </p>
+        <button className="secondary-button" onClick={onView}>
           View plan
         </button>
       </div>
     </article>
   );
+}
+
+export function scheduleFit(item: Opportunity, state: State) {
+  const window = state.availability;
+  if (!window) return "Schedule unconfirmed.";
+  if (
+    Date.parse(item.starts) < Date.parse(window.start) ||
+    Date.parse(item.starts) >= Date.parse(window.end) ||
+    (item.ends && Date.parse(item.ends) > Date.parse(window.end))
+  )
+    return "Outside your confirmed window.";
+  return item.ends
+    ? "Fits your confirmed window."
+    : "Start fits. End time unknown.";
 }

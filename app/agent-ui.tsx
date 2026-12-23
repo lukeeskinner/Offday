@@ -1,165 +1,356 @@
-import { useState } from "react";
-import { availabilityFit, budgetFromObjective, timestamp, type ActivityEvent, type Watch, type WatchDraft } from "./agent-service";
-import { categories, opportunities, profile, type Availability, type Opportunity } from "./demo";
-import { OpportunityCard } from "./opportunity-card";
+import {
+  pending,
+  price,
+  timestamp,
+  type State,
+  type Watch,
+  type Draft,
+  type Criteria,
+  type Availability,
+} from "./agent-service";
 
-export const money = (amount: number) => new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", maximumFractionDigits: 0,
-}).format(amount);
-
-export function ActivityTimeline({ events }: { events: ActivityEvent[] }) {
-  return (
-    <ol className="divide-y divide-rule border-y border-rule">
-      {events.map(event => (
-        <li key={event.id} className="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:gap-x-4">
-          <p className="font-semibold">{event.title}</p>
-          <time dateTime={event.at} className="text-xs text-secondary">{timestamp(event.at)}</time>
-          <p className="wrap-anywhere text-sm text-secondary">{event.summary}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function ViewHeading({ title, description }: { title: string; description: string }) {
+export function ViewHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
   return (
     <section className="blue-hour">
       <div className="content-width py-7 sm:py-10">
-        <h1 className="text-[clamp(36px,7.2vw,64px)] leading-[1.02] font-[650] tracking-[-.05em]">{title}</h1>
-        <p className="mt-2 max-w-prose text-base text-secondary">{description}</p>
+        <h1 className="text-[clamp(36px,7.2vw,64px)] leading-[1.02] font-[650] tracking-[-.05em]">
+          {title}
+        </h1>
+        <p className="mt-2 max-w-prose text-base text-secondary">
+          {description}
+        </p>
       </div>
     </section>
   );
 }
 
-export function OpportunityGrid({ items, saved, onSave, onView, availability, budget, compact = false }: {
-  items: Opportunity[];
-  saved: string[];
-  onSave: (item: Opportunity) => void;
-  onView: (item: Opportunity) => void;
-  availability: Availability;
-  budget: number | null;
-  compact?: boolean;
+export function ActivityTimeline({
+  state,
+  limit = 100,
+}: {
+  state: State;
+  limit?: number;
 }) {
+  if (!state.activity.length)
+    return (
+      <p className="text-secondary">Your first discovery will appear here.</p>
+    );
   return (
-    <div className={`grid gap-x-6 gap-y-8 sm:grid-cols-2 ${compact ? "lg:grid-cols-3" : ""}`}>
-      {items.map(item => (
-        <OpportunityCard key={item.id} item={item} saved={saved.includes(item.id)}
-          match={`${availabilityFit(item, availability)} ${item.estimate <= (budget ?? profile.budget) ? "Within" : "Above"} the ${money(budget ?? profile.budget)} budget.`}
-          onSave={() => onSave(item)} onView={() => onView(item)} />
-      ))}
-    </div>
+    <ol className="divide-y divide-rule border-y border-rule">
+      {state.activity.slice(0, limit).map((event) => {
+        const run = state.runs.find((r) => r.id === event.run_id);
+        return (
+          <li
+            key={event.id}
+            className="flex flex-wrap justify-between gap-2 py-4"
+          >
+            <p className="wrap-anywhere">{event.message}</p>
+            <span className="text-xs text-secondary">
+              {run && `Run ${run.status} · `}
+              {timestamp(event.at)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-export function WatchEditor({ draft, editing, onSubmit }: {
-  draft: WatchDraft;
-  editing: boolean;
-  onSubmit: (draft: WatchDraft) => void;
+export function WatchEditor({
+  review,
+  action,
+  disabled,
+  onSubmit,
+}: {
+  review: Draft;
+  action: string;
+  disabled: boolean;
+  onSubmit: (criteria: Criteria) => void;
 }) {
-  const [objective, setObjective] = useState(draft.objective);
-  const [error, setError] = useState("");
+  const { draft } = review;
   return (
-    <form className="grid gap-4" onSubmit={event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      if (!objective.trim()) { setError("Enter an objective for this watch."); return; }
-      const budget = String(data.get("budget"));
-      onSubmit({
-        objective: objective.trim(),
-        budget: budget ? Number(budget) : budgetFromObjective(objective),
-        category: data.get("category") as WatchDraft["category"],
-        keyword: String(data.get("keyword")).trim(),
-        frequency: data.get("frequency") as WatchDraft["frequency"],
-      });
-    }}>
-      <label className="grid gap-1.5">Objective
-        <textarea className="field min-h-20" required maxLength={200} value={objective} onChange={event => { setObjective(event.target.value); setError(""); }} />
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const field = (key: string) => String(data.get(key) ?? "").trim();
+        const confirmed = data.has("confirmed_only");
+        onSubmit({
+          objective: field("objective"),
+          location: field("location"),
+          category: field("category"),
+          start: field("start"),
+          end: field("end"),
+          confirmed_only: confirmed,
+          use_availability: draft.use_availability == null ? null : confirmed,
+          budget: field("budget") ? Number(field("budget")) : null,
+          frequency: field("frequency") === "Daily" ? "Daily" : "Weekly",
+        });
+      }}
+    >
+      <label className="grid gap-1">
+        Objective
+        <textarea
+          required
+          minLength={3}
+          maxLength={400}
+          className="field"
+          name="objective"
+          defaultValue={draft.objective}
+        />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5">Max per person
-          <input className="field w-full" name="budget" type="number" min="1" max="1000000" step="1" placeholder={String(profile.budget)} defaultValue={draft.budget ?? ""} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">
+          City (Mountain time)
+          <input
+            required
+            maxLength={100}
+            className="field"
+            name="location"
+            defaultValue={draft.location}
+          />
         </label>
-        <label className="grid gap-1.5">Frequency
-          <select className="field w-full" name="frequency" defaultValue={draft.frequency}>
-            <option>Daily</option><option>Weekly</option>
+        <label className="grid gap-1">
+          Category
+          <input
+            required
+            maxLength={80}
+            className="field"
+            name="category"
+            defaultValue={draft.category}
+          />
+        </label>
+        <label className="grid gap-1">
+          Start date
+          <input
+            className="field"
+            type="date"
+            required
+            name="start"
+            defaultValue={draft.start}
+          />
+        </label>
+        <label className="grid gap-1">
+          End date
+          <input
+            className="field"
+            type="date"
+            required
+            name="end"
+            defaultValue={draft.end}
+          />
+        </label>
+        <label className="grid gap-1">
+          Max USD per person
+          <input
+            className="field"
+            name="budget"
+            type="number"
+            min=".01"
+            max="100000"
+            step=".01"
+            defaultValue={draft.budget ?? ""}
+            placeholder="No cap"
+          />
+        </label>
+        <label className="grid gap-1">
+          Preferred frequency
+          <select
+            name="frequency"
+            className="field"
+            defaultValue={draft.frequency}
+          >
+            <option>Weekly</option>
+            <option>Daily</option>
           </select>
-        </label>
-        <label className="grid gap-1.5">Category
-          <select className="field w-full" name="category" defaultValue={draft.category}>
-            <option>Any</option>{categories.map(category => <option key={category}>{category}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1.5">Required keywords
-          <input className="field w-full" name="keyword" placeholder="Optional" maxLength={80} defaultValue={draft.keyword} />
         </label>
       </div>
-      <p className="text-xs text-secondary">Demo scheduling runs in this browser while Offday is open.</p>
-      {error && <p role="alert" className="text-coral">{error}</p>}
-      <button type="submit" className="primary justify-self-start">{editing ? "Save changes" : "Create watch"}</button>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          name="confirmed_only"
+          defaultChecked={draft.confirmed_only}
+        />
+        Require a confirmed full time slot
+      </label>
+      <p className="text-xs text-secondary">
+        A price cap excludes listings with unknown prices. Review dates and
+        filters before submitting.
+      </p>
+      <button disabled={disabled} className="primary">
+        {action}
+      </button>
     </form>
   );
 }
 
-export function WatchList({ watches, running, runBusy, errors, dismissed, onNew, onEdit, onToggle, onRun, onDelete, onView }: {
-  watches: Watch[];
-  running: string | null;
-  runBusy: boolean;
-  errors: Record<string, string>;
-  dismissed: string[];
-  onNew: () => void;
+export function WindowForm({
+  current,
+  onChange,
+}: {
+  current: Availability | null;
+  onChange: (window: Availability | null) => void;
+}) {
+  const local = (value: string) => {
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  };
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const iso = (field: string) =>
+          new Date(String(data.get(field))).toISOString();
+        onChange({ start: iso("start"), end: iso("end") });
+      }}
+    >
+      <p>
+        Enter a free window in{" "}
+        {Intl.DateTimeFormat().resolvedOptions().timeZone}. Future runs will use
+        this window when availability filtering is enabled.
+      </p>
+      <label className="grid gap-1">
+        From
+        <input
+          className="field"
+          required
+          type="datetime-local"
+          name="start"
+          defaultValue={current ? local(current.start) : ""}
+        />
+      </label>
+      <label className="grid gap-1">
+        Until
+        <input
+          className="field"
+          required
+          type="datetime-local"
+          name="end"
+          defaultValue={current ? local(current.end) : ""}
+        />
+      </label>
+      <button className="primary">Confirm window</button>
+      {current && (
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => onChange(null)}
+        >
+          Clear availability
+        </button>
+      )}
+    </form>
+  );
+}
+
+export function WatchList({
+  state,
+  onEdit,
+  onToggle,
+  onRun,
+  onDelete,
+  onView,
+}: {
+  state: State;
   onEdit: (watch: Watch) => void;
   onToggle: (watch: Watch) => void;
   onRun: (watch: Watch) => void;
   onDelete: (watch: Watch) => void;
-  onView: (item: Opportunity, budget: number) => void;
+  onView: (id: string) => void;
 }) {
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold tracking-tight">Your watches</h2>
-        <button className="primary" onClick={onNew}>New watch</button>
-      </div>
-      {!watches.length && <p className="border-t border-rule py-5 text-secondary">No watches yet. Create one to follow a trip or experience.</p>}
-      <ul className="divide-y divide-rule border-y border-rule">
-        {watches.map(watch => {
-          const busy = running === watch.id;
-          const found = opportunities.filter(item => watch.found.includes(item.id) && !dismissed.includes(item.id));
-          return (
-            <li key={watch.id} className="grid gap-3 py-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="text-xl font-semibold wrap-anywhere">{watch.objective}</h3>
-                <span className={`rounded-md border border-rule px-2 py-1 text-xs ${watch.active ? "text-periwinkle" : "text-secondary"}`}>
-                  {busy ? "Running demo" : watch.active ? "Active" : "Paused"}
-                </span>
-              </div>
-              <p className="text-sm text-secondary wrap-anywhere">
-                {money(watch.budget ?? profile.budget)} max per person · {watch.frequency} · {watch.category === "Any" ? "Any category" : watch.category} · Uses availability
-                {watch.keyword && ` · Requires “${watch.keyword}”`}
+    <ul className="divide-y divide-rule border-y border-rule">
+      {state.watches.map((w) => {
+        const run = state.runs.find((r) => r.watch_id === w.id);
+        const results = state.events.filter(
+          (e) => !e.dismissed && run?.found.includes(e.id),
+        );
+        return (
+          <li key={w.id} className="grid gap-3 py-6">
+            <div className="flex flex-wrap justify-between gap-2">
+              <h2 className="text-xl font-semibold wrap-anywhere">
+                {w.objective}
+              </h2>
+              <span className="text-periwinkle">
+                {w.active ? "Active" : "Paused"}
+              </span>
+            </div>
+            <p className="text-secondary wrap-anywhere">
+              {w.category} · {w.location} · {w.start} to {w.end} ·{" "}
+              {w.budget === null ? "No cap" : price(w.budget) + " max"} ·{" "}
+              {w.confirmed_only
+                ? "Confirmed slots only"
+                : "Tentative times allowed"}
+            </p>
+            <p className="text-sm">
+              {w.frequency} preference · Manual runs only
+            </p>
+            <p role="status" className="text-secondary">
+              {run
+                ? `Last run ${run.status} · ${timestamp(run.finished || run.created)}`
+                : "Ready for the first run"}
+            </p>
+            {run?.error && (
+              <p role="alert" className="text-coral">
+                {run.error}
               </p>
-              <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                <div><dt className="text-secondary">Last completed run</dt><dd>{watch.lastRun ? timestamp(watch.lastRun) : "Hasn’t completed a run yet"}</dd></div>
-                <div><dt className="text-secondary">Next demo run</dt><dd>{watch.active ? timestamp(watch.nextRun) : "Paused"}</dd></div>
-              </dl>
-              <div className="text-sm">
-                <p className="font-semibold">Discovered opportunities</p>
-                {found.length ? (
-                  <ul className="flex flex-wrap gap-x-4">
-                    {found.map(item => <li key={item.id}><button className="min-h-9 text-periwinkle underline underline-offset-4" onClick={() => onView(item, Math.min(watch.budget ?? profile.budget, budgetFromObjective(watch.objective) ?? Infinity))}>{item.title}</button></li>)}
-                  </ul>
-                ) : <p className="mt-1 text-secondary">{watch.lastRun ? "No visible matches from the last run." : "Matches appear here after a run."}</p>}
-              </div>
-              {errors[watch.id] && <p role="alert" className="text-coral">{errors[watch.id]}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button className="secondary-button" disabled={runBusy} onClick={() => onRun(watch)}>{busy ? "Running…" : "Run now"}</button>
-                <button className="secondary-button" disabled={busy} onClick={() => onToggle(watch)}>{watch.active ? "Pause" : "Resume"}</button>
-                <button className="secondary-button" disabled={busy} onClick={() => onEdit(watch)}>Edit</button>
-                <button className="secondary-button text-coral" disabled={busy} onClick={() => onDelete(watch)}>Delete</button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+            )}
+            {run?.status === "completed" && !results.length && (
+              <p>No visible matches. Review the price limit or dates.</p>
+            )}
+            {results.map((item) => (
+              <button
+                className="justify-self-start text-periwinkle underline"
+                key={item.id}
+                onClick={() => onView(item.id)}
+              >
+                {item.title}
+              </button>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="primary"
+                disabled={!w.active || pending(run)}
+                onClick={() => onRun(w)}
+              >
+                Run now
+              </button>
+              <button
+                className="secondary-button"
+                disabled={pending(run)}
+                onClick={() => onToggle(w)}
+              >
+                {w.active ? "Pause" : "Resume"}
+              </button>
+              <button
+                className="secondary-button"
+                disabled={pending(run)}
+                onClick={() => onEdit(w)}
+              >
+                Edit
+              </button>
+              <button
+                className="secondary-button text-coral"
+                disabled={pending(run)}
+                onClick={() => onDelete(w)}
+              >
+                Delete
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
